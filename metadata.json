@@ -1,0 +1,7 @@
+{
+  "name": "Pawsitive Adoption",
+  "description": "A premium pet adoption platform connecting loving homes with pets in need, featuring real-time chat with shelter owners powered by Gemini.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
