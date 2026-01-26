@@ -23,7 +23,7 @@ export const petService = {
                 gallery: pet.gallery || [],
                 tags: pet.tags || [],
                 gender: pet.gender as Pet['gender'],
-                category: pet.category as Pet['category'],
+                category: (pet.category || pet.species || 'dog') as Pet['category'],
                 // Ensure owner exists
                 // @ts-ignore: Supabase join typing is complex
                 shelter: pet.shelter || { id: 'unknown', name: 'Unknown', verified: false }
@@ -33,17 +33,7 @@ export const petService = {
             async getPetById(id: string): Promise < Pet | null > {
                 const { data, error } = await supabase
                     .from('pets')
-                    .select(`
-        *,
-        shelter:shelters (
-          id,
-          name,
-          location,
-          description,
-          website,
-          verified
-        )
-      `)
+                    .select('*')
                     .eq('id', id)
                     .single();
 
@@ -60,7 +50,7 @@ export const petService = {
                     gallery: data.gallery || [],
                     tags: data.tags || [],
                     gender: data.gender as Pet['gender'],
-                    category: data.category as Pet['category'],
+                    category: (data.category || data.species || 'dog') as Pet['category'],
                     // @ts-ignore: Supabase join typing is complex
                     shelter: data.shelter || { id: 'unknown', name: 'Unknown', verified: false }
                 };
@@ -71,17 +61,7 @@ export const petService = {
 
                     const { data, error } = await supabase
                         .from('pets')
-                        .select(`
-        *,
-        shelter:shelters (
-          id,
-          name,
-          location,
-          description,
-          website,
-          verified
-        )
-      `)
+                        .select('*')
                         .in('id', ids);
 
                     if(error) {
@@ -97,7 +77,7 @@ export const petService = {
                         gallery: pet.gallery || [],
                         tags: pet.tags || [],
                         gender: pet.gender as Pet['gender'],
-                        category: pet.category as Pet['category'],
+                        category: (pet.category || pet.species || 'dog') as Pet['category'],
                         // @ts-ignore: Supabase join typing is complex
                         shelter: pet.shelter || { id: 'unknown', name: 'Unknown', verified: false }
                     }));
@@ -107,17 +87,7 @@ export const petService = {
                     async getShelterPets(shelterId: string): Promise < Pet[] > {
                         const { data, error } = await supabase
                             .from('pets')
-                            .select(`
-        *,
-        shelter:shelters (
-          id,
-          name,
-          location,
-          description,
-          website,
-          verified
-        )
-      `)
+                            .select('*')
                             .eq('shelter_id', shelterId)
                             .order('created_at', { ascending: false });
 
@@ -134,7 +104,7 @@ export const petService = {
                             gallery: pet.gallery || [],
                             tags: pet.tags || [],
                             gender: pet.gender as Pet['gender'],
-                            category: pet.category as Pet['category'],
+                            category: (pet.category || pet.species || 'dog') as Pet['category'],
                             // @ts-ignore: Supabase join
                             shelter: pet.shelter || { id: 'unknown', name: 'Unknown', verified: false }
                         }));
