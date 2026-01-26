@@ -1,8 +1,10 @@
-
 import React, { useState, useEffect } from 'react';
-import { Pet, View } from './types';
+import { BrowserRouter, Routes, Route, useNavigate, Navigate, useLocation, useParams, Outlet } from 'react-router-dom';
+import { Pet } from './types';
 import { petService } from './services/petService';
 import { applicationService } from './services/applicationService';
+
+// Pages
 import Home from './pages/Home';
 import PetDetail from './pages/PetDetail';
 import ApplicationForm from './pages/ApplicationForm';
@@ -11,14 +13,23 @@ import ChatPage from './pages/ChatPage';
 import Favorites from './pages/Favorites';
 import Login from './pages/Login';
 
-const App: React.FC = () => {
-  const [isLoggedIn, setIsLoggedIn] = useState(() => {
-    return localStorage.getItem('pawsitive_is_logged_in') === 'true';
-  });
-  const [currentView, setCurrentView] = useState<View>(() => {
-    return (localStorage.getItem('pawsitive_is_logged_in') === 'true') ? 'home' : 'login';
-  });
-  const [selectedPet, setSelectedPet] = useState<Pet | null>(null);
+// Admin Pages
+import AdminLayout from './pages/admin/AdminLayout';
+import PetManager from './pages/admin/PetManager';
+import PetEditor from './pages/admin/PetEditor';
+import ApplicationReview from './pages/admin/ApplicationReview';
+
+// Auth
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+
+// --- Client Layout & Logic (Refactored to Layout) ---
+
+const ClientLayout: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated, user, login, logout } = useAuth();
+
+  // Global User Data
   const [favorites, setFavorites] = useState<string[]>(() => {
     const saved = localStorage.getItem('pawsitive_favorites');
     return saved ? JSON.parse(saved) : [];
@@ -30,107 +41,152 @@ const App: React.FC = () => {
   }, [favorites]);
 
   useEffect(() => {
-    if (isLoggedIn) {
-      applicationService.getMyApplications('Alex Johnson').then(apps => {
-        setApplications(apps);
-      });
+    if (location.pathname.startsWith('/admin')) return;
+
+    if (isAuthenticated && user) {
+      applicationService.getMyApplications(user.id).then(setApplications);
+    } else if (location.pathname !== '/login' && location.pathname !== '/') {
+      // Allow home page without login? Maybe not based on original code.
+      // Original: if loggedIn -> fetch; else if not login -> nav to login.
+      navigate('/login');
     }
-  }, [isLoggedIn]);
-
-  const toggleFavorite = (id: string) => {
-    setFavorites(prev =>
-      prev.includes(id) ? prev.filter(fid => fid !== id) : [...prev, id]
-    );
-  };
-
-  const handleSelectPet = (pet: Pet) => {
-    setSelectedPet(pet);
-    setCurrentView('detail');
-  };
+  }, [isAuthenticated, user, navigate, location.pathname]);
 
   const handleLogin = () => {
-    setIsLoggedIn(true);
-    localStorage.setItem('pawsitive_is_logged_in', 'true');
-    setCurrentView('home');
+    // Wrapper for existing consumers
+    // This might be redundant if we update Login page to use useAuth directly
+    // But for compatibility with existing context interface:
+    login('adopter');
   };
 
   const handleLogout = () => {
-    setIsLoggedIn(false);
-    localStorage.removeItem('pawsitive_is_logged_in');
-    setApplications([]); // Clear session-based applications
-    setCurrentView('login');
+    logout();
+    setApplications([]);
+    navigate('/login');
   };
 
-  const renderView = () => {
-    // If not logged in, force login view
-    if (!isLoggedIn) return <Login onLogin={handleLogin} />;
-
-    switch (currentView) {
-      case 'login':
-        return <Login onLogin={handleLogin} />;
-      case 'home':
-        return <Home
-          onSelectPet={handleSelectPet}
-          onProfile={() => setCurrentView('profile')}
-          onFavorites={() => setCurrentView('favorites')}
-        />;
-      case 'favorites':
-        return <Favorites
-          onBack={() => setCurrentView('home')}
-          onSelectPet={handleSelectPet}
-          favoriteIds={favorites}
-        />;
-      case 'detail':
-        return selectedPet ? (
-          <PetDetail
-            pet={selectedPet}
-            onBack={() => setCurrentView('home')}
-            onAdopt={() => setCurrentView('form')}
-            onChat={() => setCurrentView('chat')}
-            isFavorite={favorites.includes(selectedPet.id)}
-            onToggleFavorite={() => toggleFavorite(selectedPet.id)}
-          />
-        ) : <Home onSelectPet={handleSelectPet} onProfile={() => setCurrentView('profile')} onFavorites={() => setCurrentView('favorites')} />;
-      case 'form':
-        return selectedPet ? (
-          <ApplicationForm
-            pet={selectedPet}
-            onBack={() => setCurrentView('detail')}
-            onComplete={(app) => {
-              setApplications(prev => [...prev, app]);
-              setCurrentView('profile');
-            }}
-          />
-        ) : null;
-      case 'profile':
-        return <Profile
-          onBack={() => setCurrentView('home')}
-          onFavorites={() => setCurrentView('favorites')}
-          onLogout={handleLogout}
-          applications={applications}
-          favoritesCount={favorites.length}
-          onSelectPetById={(id) => {
-            petService.getPetById(id).then(pet => {
-              if (pet) handleSelectPet(pet);
-            });
-          }}
-        />;
-      case 'chat':
-        return selectedPet ? (
-          <ChatPage
-            pet={selectedPet}
-            onBack={() => setCurrentView('detail')}
-          />
-        ) : null;
-      default:
-        return <Home onSelectPet={handleSelectPet} onProfile={() => setCurrentView('profile')} onFavorites={() => setCurrentView('favorites')} />;
-    }
+  const toggleFavorite = (id: string) => {
+    setFavorites(prev => prev.includes(id) ? prev.filter(fid => fid !== id) : [...prev, id]);
   };
 
   return (
     <div className="w-full max-w-md mx-auto min-h-screen relative overflow-hidden bg-background-light shadow-2xl">
-      {renderView()}
+      <Outlet context={{ isLoggedIn: isAuthenticated, handleLogin, handleLogout, favorites, toggleFavorite, applications, setApplications }} />
     </div>
+  );
+};
+
+// --- wrappers utilizing context ---
+import { useOutletContext } from 'react-router-dom';
+
+type ClientContextType = {
+  isLoggedIn: boolean;
+  handleLogin: () => void;
+  handleLogout: () => void;
+  favorites: string[];
+  toggleFavorite: (id: string) => void;
+  applications: any[];
+  setApplications: React.Dispatch<React.SetStateAction<any[]>>;
+};
+
+const WrapperHome = () => {
+  const navigate = useNavigate();
+  return <Home onSelectPet={(pet) => navigate(`/pet/${pet.id}`)} onProfile={() => navigate('/profile')} onFavorites={() => navigate('/favorites')} />;
+}
+
+const WrapperLogin = () => {
+  return <Login />;
+}
+
+const WrapperProfile = () => {
+  const navigate = useNavigate();
+  const { handleLogout, applications, favorites } = useOutletContext<ClientContextType>();
+  return <Profile
+    onBack={() => navigate('/')}
+    onFavorites={() => navigate('/favorites')}
+    onLogout={handleLogout}
+    applications={applications}
+    favoritesCount={favorites.length}
+    onSelectPetById={(id) => navigate(`/pet/${id}`)}
+  />;
+}
+
+const WrapperFavorites = () => {
+  const navigate = useNavigate();
+  const { favorites } = useOutletContext<ClientContextType>();
+  return <Favorites onBack={() => navigate('/')} onSelectPet={(pet) => navigate(`/pet/${pet.id}`)} favoriteIds={favorites} />;
+}
+
+const WrapperPetDetail: React.FC = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { favorites, toggleFavorite } = useOutletContext<ClientContextType>();
+  const [pet, setPet] = useState<Pet | null>(null);
+  useEffect(() => { if (id) petService.getPetById(id).then(setPet); }, [id]);
+
+  if (!pet) return <div>Loading...</div>;
+  return <PetDetail pet={pet} onBack={() => navigate(-1)} onAdopt={() => navigate(`/adopt/${pet.id}`)} onChat={() => navigate(`/chat/${pet.id}`)} isFavorite={favorites.includes(pet.id)} onToggleFavorite={() => toggleFavorite(pet.id)} />;
+}
+
+const WrapperApplicationForm: React.FC = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { setApplications } = useOutletContext<ClientContextType>();
+  const [pet, setPet] = useState<Pet | null>(null);
+  useEffect(() => { if (id) petService.getPetById(id).then(setPet); }, [id]);
+
+  if (!pet) return <div>Loading...</div>;
+  return <ApplicationForm pet={pet} onBack={() => navigate(-1)} onComplete={(app) => { setApplications((prev: any) => [...prev, app]); navigate('/profile'); }} />;
+}
+
+const WrapperChatPage: React.FC = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [pet, setPet] = useState<Pet | null>(null);
+  useEffect(() => { if (id) petService.getPetById(id).then(setPet); }, [id]);
+  if (!pet) return <div>Loading...</div>;
+  return <ChatPage pet={pet} onBack={() => navigate(-1)} />;
+}
+
+
+// --- Main App Component ---
+
+const App: React.FC = () => {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Admin Routes - Defined FIRST */}
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<Navigate to="/admin/pets" replace />} />
+            <Route path="pets" element={<PetManager />} />
+            <Route path="pets/new" element={<PetEditor />} />
+            <Route path="pets/edit/:id" element={<PetEditor />} />
+            <Route path="applications" element={<ApplicationReview />} />
+          </Route>
+
+          {/* Client Layout Routes */}
+          <Route element={<ClientLayout />}>
+            <Route path="/login" element={<WrapperLogin />} />
+            <Route path="/" element={<WrapperHome />} />
+            <Route path="/pet/:id" element={<WrapperPetDetail />} />
+            <Route path="/adopt/:id" element={<WrapperApplicationForm />} />
+            <Route path="/chat/:id" element={<WrapperChatPage />} />
+            <Route path="/profile" element={<WrapperProfile />} />
+            <Route path="/favorites" element={<WrapperFavorites />} />
+          </Route>
+
+          {/* Fallback 404 */}
+          <Route path="*" element={
+            <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100">
+              <h1 className="text-4xl font-bold text-gray-800">404</h1>
+              <p className="text-gray-600 mt-2">页面未找到</p>
+              <a href="/" className="mt-4 text-primary hover:underline">返回首页</a>
+            </div>
+          } />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 };
 

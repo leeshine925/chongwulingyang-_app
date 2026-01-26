@@ -34,6 +34,29 @@ export interface Application {
   petName?: string;
   petBreed?: string;
   petImageUrl?: string;
+  // Admin display fields
+  applicantName?: string;
+  applicantAvatar?: string;
+  contactInfo?: string;
 }
 
 export type View = 'home' | 'detail' | 'form' | 'profile' | 'chat' | 'favorites' | 'login';
+
+export interface User {
+  id: string;
+  name: string;
+  email?: string;
+  avatarUrl?: string;
+  role: 'adopter' | 'shelter_admin';
+  shelterId?: string; // For shelter_admin
+}
+
+export interface Shelter {
+  id: string;
+  name: string;
+  location: string;
+  description: string;
+  website: string;
+  verified: boolean;
+  ownerId: string;
+}

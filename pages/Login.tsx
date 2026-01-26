@@ -1,13 +1,14 @@
 
 import React, { useState, useEffect } from 'react';
-
-interface LoginProps {
-  onLogin: () => void;
-}
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 
 type LoginView = 'options' | 'phone';
 
-const Login: React.FC<LoginProps> = ({ onLogin }) => {
+const Login: React.FC = () => {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
   const [view, setView] = useState<LoginView>('options');
   const [isLoading, setIsLoading] = useState<string | null>(null);
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -25,12 +26,20 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
     return () => clearInterval(timer);
   }, [countdown]);
 
-  const handleProviderSelect = (provider: string) => {
+  const handleProviderSelect = async (provider: string) => {
     if (provider === 'phone') {
       setView('phone');
+    } else if (provider === 'admin_demo') {
+      setIsLoading(provider);
+      await login('shelter_admin');
+      navigate('/admin');
     } else {
       setIsLoading(provider);
-      setTimeout(() => onLogin(), 1200);
+      // Demo: login as adopter for other providers
+      setTimeout(async () => {
+        await login('adopter');
+        navigate('/');
+      }, 1200);
     }
   };
 
@@ -45,7 +54,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
     console.log('Sending SMS to', phoneNumber);
   };
 
-  const handlePhoneSubmit = (e: React.FormEvent) => {
+  const handlePhoneSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!smsCode || smsCode.length < 4) {
       setError('请输入正确的验证码');
@@ -53,9 +62,11 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
     }
     setIsLoading('phone_submit');
     setError(null);
-    setTimeout(() => {
-      onLogin();
-    }, 1000);
+
+    // Demo login as adopter
+    await new Promise(r => setTimeout(r, 1000));
+    await login('adopter');
+    navigate('/');
   };
 
   const loginOptions = [
@@ -68,7 +79,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
     return (
       <div className="min-h-screen bg-background-light flex flex-col px-10 py-16 animate-in slide-in-from-right duration-300">
         <header className="mb-12">
-          <button 
+          <button
             onClick={() => setView('options')}
             className="size-12 rounded-2xl bg-white shadow-soft border border-gray-100 flex items-center justify-center text-text-muted hover:text-primary transition-colors active:scale-90"
           >
@@ -87,7 +98,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
                 <div className="absolute left-5 top-1/2 -translate-y-1/2 flex items-center gap-2 border-r border-gray-200 pr-3 pointer-events-none">
                   <span className="text-sm font-black text-text-main">+86</span>
                 </div>
-                <input 
+                <input
                   type="tel"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, '').slice(0, 11))}
@@ -97,14 +108,14 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
               </div>
 
               <div className="relative flex gap-3">
-                <input 
+                <input
                   type="text"
                   value={smsCode}
                   onChange={(e) => setSmsCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="短信验证码"
                   className="flex-1 h-16 px-6 rounded-2xl bg-white border-gray-100 focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all font-bold placeholder:text-gray-300 shadow-soft"
                 />
-                <button 
+                <button
                   type="button"
                   disabled={countdown > 0}
                   onClick={handleGetCode}
@@ -122,7 +133,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
               </div>
             )}
 
-            <button 
+            <button
               type="submit"
               disabled={isLoading === 'phone_submit'}
               className="w-full h-16 bg-primary text-primary-content rounded-2xl font-black text-lg shadow-glow flex flex-col items-center justify-center transition-all active:scale-95 disabled:opacity-70"
@@ -154,10 +165,10 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
             <span className="material-symbols-outlined text-primary-dark text-[48px] fill-current">pets</span>
           </div>
           <div className="absolute -top-2 -right-2 size-8 bg-primary rounded-2xl border-4 border-background-light shadow-sm flex items-center justify-center">
-             <span className="material-symbols-outlined text-[14px] font-black text-primary-content">star</span>
+            <span className="material-symbols-outlined text-[14px] font-black text-primary-content">star</span>
           </div>
         </div>
-        
+
         <h1 className="text-4xl font-black tracking-tighter text-text-main mb-3">
           Pawsitive<span className="text-primary-dark">.</span>
         </h1>
@@ -169,7 +180,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
 
       <div className="w-full space-y-4">
         {loginOptions.map((option) => (
-          <button 
+          <button
             key={option.id}
             onClick={() => handleProviderSelect(option.id)}
             disabled={isLoading !== null}
@@ -188,7 +199,25 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
             )}
           </button>
         ))}
-        
+
+        <div className="relative py-2">
+          <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200"></div></div>
+          <div className="relative flex justify-center"><span className="bg-background-light px-2 text-xs text-gray-400 font-bold">OR</span></div>
+        </div>
+
+        <button
+          onClick={() => handleProviderSelect('admin_demo')}
+          disabled={isLoading !== null}
+          className="w-full h-14 rounded-2xl font-bold text-xs bg-gray-900 text-white flex items-center justify-center gap-2 active:scale-95 transition-all shadow-xl"
+        >
+          {isLoading === 'admin_demo' ? '...' : (
+            <>
+              <span className="material-symbols-outlined text-[16px]">admin_panel_settings</span>
+              我是救助站管理员 (Demo)
+            </>
+          )}
+        </button>
+
         <div className="pt-6 flex flex-col items-center gap-5">
           <div className="flex items-center gap-3">
             <input type="checkbox" id="terms" className="size-5 rounded-lg border-gray-200 text-primary focus:ring-primary focus:ring-offset-background-light" defaultChecked />
