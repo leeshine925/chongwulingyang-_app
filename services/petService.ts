@@ -23,7 +23,7 @@ export const petService = {
                 gallery: pet.gallery || [],
                 tags: pet.tags || [],
                 gender: pet.gender as Pet['gender'],
-                category: (pet.category || pet.species || 'dog') as Pet['category'],
+                category: (pet.category || pet.species || 'dog').toLowerCase() as Pet['category'],
                 // Ensure owner exists
                 // @ts-ignore: Supabase join typing is complex
                 shelter: pet.shelter || { id: 'unknown', name: 'Unknown', verified: false }
